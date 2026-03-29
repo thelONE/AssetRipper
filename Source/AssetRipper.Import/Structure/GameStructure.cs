@@ -92,7 +92,7 @@ public sealed class GameStructure : IDisposable
 		AssemblyManager = scriptBackend switch
 		{
 			ScriptingBackend.Mono => new MonoManager(OnRequestAssembly),
-			ScriptingBackend.IL2Cpp => new IL2CppManager(OnRequestAssembly, configuration.ImportSettings.ScriptContentLevel),
+			ScriptingBackend.IL2Cpp => new IL2CppManager(OnRequestAssembly, configuration.ImportSettings.ScriptContentLevel, configuration.ImportSettings.Il2CppProcessingMode),
 			_ => new BaseManager(OnRequestAssembly),
 		};
 

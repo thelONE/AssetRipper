@@ -21,7 +21,7 @@ public sealed class ScriptExportModeDropDownSetting : DropDownSetting<ScriptExpo
 	{
 		ScriptExportMode.Decompiled => Localization.ScriptExportFormatDecompiledDescription,
 		ScriptExportMode.Hybrid => Localization.ScriptExportFormatHybridDescription,
-		ScriptExportMode.DllExportWithRenaming => Localization.NotImplementedYet,
+		ScriptExportMode.DllExportWithRenaming => "Assemblies are exported as DLLs. Special assemblies like Assembly-CSharp are renamed to Assembly-CSharp-Exported to prevent Unity from overwriting them.",
 		ScriptExportMode.DllExportWithoutRenaming => Localization.ScriptExportFormatDllWithoutRenamingDescription,
 		_ => base.GetDescription(value),
 	};

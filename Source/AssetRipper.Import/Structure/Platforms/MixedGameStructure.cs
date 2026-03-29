@@ -32,13 +32,42 @@ public sealed class MixedGameStructure : PlatformGameStructure
 
 		DataPaths = dataPaths.ToArray();
 		Name = Files.Count == 0 ? string.Empty : Files.First().Key;
-		GameDataPath = null;
-		ManagedPath = null;
 		UnityPlayerPath = null;
-		Version = null;
-		Il2CppGameAssemblyPath = null;
-		Il2CppMetaDataPath = null;
-		Backend = Assemblies.Count > 0 ? ScriptingBackend.Mono : ScriptingBackend.Unknown;
+
+		// Search for IL2CPP files in all provided paths
+		Il2CppGameAssemblyPath = FindIl2CppFile(paths, "libil2cpp.so");
+		Il2CppMetaDataPath = FindIl2CppFile(paths, "global-metadata.dat");
+
+		// Derive GameDataPath from metadata path if found
+		// Path structure: .../Data/Managed/Metadata/global-metadata.dat
+		// GameDataPath should be: .../Data
+		if (!string.IsNullOrEmpty(Il2CppMetaDataPath))
+		{
+			string? metadataDir = FileSystem.Path.GetDirectoryName(Il2CppMetaDataPath);  // Metadata
+			string? managedDir = metadataDir != null ? FileSystem.Path.GetDirectoryName(metadataDir) : null;  // Managed
+			GameDataPath = managedDir != null ? FileSystem.Path.GetDirectoryName(managedDir) : null;  // Data
+			ManagedPath = managedDir;
+			Version = GameDataPath != null ? GetUnityVersionFromDataDirectory(GameDataPath) : null;
+		}
+		else
+		{
+			GameDataPath = null;
+			ManagedPath = null;
+			Version = null;
+		}
+
+		if (HasIl2CppFiles())
+		{
+			Backend = ScriptingBackend.IL2Cpp;
+		}
+		else if (Assemblies.Count > 0)
+		{
+			Backend = ScriptingBackend.Mono;
+		}
+		else
+		{
+			Backend = ScriptingBackend.Unknown;
+		}
 	}
 
 	private static IEnumerable<string> SelectUniquePaths(IEnumerable<string> paths)
@@ -91,6 +120,33 @@ public sealed class MixedGameStructure : PlatformGameStructure
 					break;
 			}
 		}
+	}
+
+	/// <summary>
+	/// Recursively searches for an IL2CPP file from the given paths.
+	/// No assumptions about directory structure - just finds the file wherever it is.
+	/// </summary>
+	private string? FindIl2CppFile(IEnumerable<string> paths, string fileName)
+	{
+		foreach (string path in paths)
+		{
+			if (FileSystem.Directory.Exists(path))
+			{
+				try
+				{
+					string? result = FileSystem.Directory.EnumerateFiles(path, fileName, SearchOption.AllDirectories).FirstOrDefault();
+					if (result != null)
+					{
+						return result;
+					}
+				}
+				catch
+				{
+					// Ignore access errors
+				}
+			}
+		}
+		return null;
 	}
 
 	private void CollectAssembliesSafe(string root, Dictionary<string, string> assemblies)

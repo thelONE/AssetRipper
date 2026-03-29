@@ -89,6 +89,12 @@ public class ScriptExporter : IAssetExporter
 		}
 		else if (ExportMode is ScriptExportMode.Hybrid)
 		{
+			// Assembly-CSharp-firstpass often contains third-party libraries that may cause
+			// decompilation errors (e.g., SQLite, other plugins). Export it as DLL instead.
+			if (assemblyName is "Assembly-CSharp-firstpass" or "Assembly-CSharp-Editor-firstpass")
+			{
+				return AssemblyExportType.Save;
+			}
 			return ReferenceAssemblies.IsPredefinedAssembly(assemblyName)
 				? AssemblyExportType.Decompile
 				: AssemblyExportType.Save;

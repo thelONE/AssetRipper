@@ -18,6 +18,9 @@ partial class SettingsPage
 			case nameof(ImportSettings.ScriptContentLevel):
 				Configuration.ImportSettings.ScriptContentLevel = TryParseEnum<ScriptContentLevel>(value);
 				break;
+			case nameof(ImportSettings.Il2CppProcessingMode):
+				Configuration.ImportSettings.Il2CppProcessingMode = TryParseEnum<Il2CppProcessingMode>(value);
+				break;
 			case nameof(ImportSettings.StreamingAssetsMode):
 				Configuration.ImportSettings.StreamingAssetsMode = TryParseEnum<StreamingAssetsMode>(value);
 				break;
@@ -171,5 +174,10 @@ partial class SettingsPage
 	private static void WriteCheckBoxForSaveSettingsToDisk(TextWriter writer, string label, bool disabled = false)
 	{
 		WriteCheckBox(writer, label, Configuration.ExportSettings.SaveSettingsToDisk, nameof(ExportSettings.SaveSettingsToDisk), disabled);
+	}
+
+	private static void WriteDropDownForIl2CppProcessingMode(TextWriter writer)
+	{
+		WriteDropDown(writer, Il2CppProcessingModeDropDownSetting.Instance, Configuration.ImportSettings.Il2CppProcessingMode, nameof(ImportSettings.Il2CppProcessingMode));
 	}
 }

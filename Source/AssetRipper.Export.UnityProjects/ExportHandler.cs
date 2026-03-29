@@ -133,6 +133,7 @@ public class ExportHandler
 		yield return new PackageManifestPostExporter();
 		yield return new StreamingAssetsPostExporter();
 		yield return new DllPostExporter();
+		yield return new Il2CppDumperPostExporter();
 		yield return new PathIdMapExporter();
 	}
 

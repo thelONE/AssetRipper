@@ -28,4 +28,10 @@
 		<ProjectReference Include="..\AssetRipper.GUI.Web\AssetRipper.GUI.Web.csproj" />
 	</ItemGroup>
 
+	<!-- Copy Il2CppDumper files to output directory if they exist -->
+	<Target Name="CopyIl2CppDumper" AfterTargets="Build">
+		<Copy SourceFiles="..\Tools\Il2CppDumper.exe" DestinationFolder="$(OutputPath)" Condition="Exists('..\Tools\Il2CppDumper.exe')" />
+		<Copy SourceFiles="..\Tools\config.json" DestinationFolder="$(OutputPath)" Condition="Exists('..\Tools\config.json')" />
+	</Target>
+
 </Project>

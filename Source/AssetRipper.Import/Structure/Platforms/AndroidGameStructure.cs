@@ -1,4 +1,4 @@
-﻿using AssetRipper.IO.Files;
+using AssetRipper.IO.Files;
 
 namespace AssetRipper.Import.Structure.Platforms;
 
@@ -22,8 +22,8 @@ internal sealed class AndroidGameStructure : PlatformGameStructure
 		ResourcesPath = FileSystem.Path.Join(GameDataPath, ResourcesName);
 		ManagedPath = FileSystem.Path.Join(GameDataPath, ManagedName);
 		LibPath = FileSystem.Path.Join(RootPath, LibName);
-		Il2CppGameAssemblyPath = GetIl2CppGameAssemblyPath(LibPath);
-		Il2CppMetaDataPath = FileSystem.Path.Join(ManagedPath, MetadataName, DefaultGlobalMetadataName);
+		Il2CppGameAssemblyPath = FindIl2CppFile(RootPath, Il2CppGameAssemblyName);
+		Il2CppMetaDataPath = FindIl2CppFile(RootPath, DefaultGlobalMetadataName);
 		UnityPlayerPath = null;
 		Version = GetUnityVersionFromDataDirectory(GameDataPath);
 
@@ -135,6 +135,27 @@ internal sealed class AndroidGameStructure : PlatformGameStructure
 				continue;
 			}
 			CollectAssetBundlesRecursively(subDirectory, files);
+		}
+	}
+
+	/// <summary>
+	/// Recursively searches for an IL2CPP file (libil2cpp.so or global-metadata.dat) from the given root directory.
+	/// No assumptions about directory structure - just finds the file wherever it is.
+	/// </summary>
+	private string? FindIl2CppFile(string rootDirectory, string fileName)
+	{
+		if (string.IsNullOrEmpty(rootDirectory) || !FileSystem.Directory.Exists(rootDirectory))
+		{
+			return null;
+		}
+
+		try
+		{
+			return FileSystem.Directory.EnumerateFiles(rootDirectory, fileName, SearchOption.AllDirectories).FirstOrDefault();
+		}
+		catch
+		{
+			return null;
 		}
 	}
 

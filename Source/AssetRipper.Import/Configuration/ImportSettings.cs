@@ -11,6 +11,11 @@ public sealed record class ImportSettings
 	public ScriptContentLevel ScriptContentLevel { get; set; } = ScriptContentLevel.Level2;
 
 	/// <summary>
+	/// The processing mode for IL2CPP assemblies
+	/// </summary>
+	public Il2CppProcessingMode Il2CppProcessingMode { get; set; } = Il2CppProcessingMode.Auto;
+
+	/// <summary>
 	/// Including the streaming assets directory can cause some games to fail while exporting.
 	/// </summary>
 	[JsonIgnore]
@@ -43,6 +48,7 @@ public sealed record class ImportSettings
 	public void Log()
 	{
 		Logger.Info(LogCategory.General, $"{nameof(ScriptContentLevel)}: {ScriptContentLevel}");
+		Logger.Info(LogCategory.General, $"{nameof(Il2CppProcessingMode)}: {Il2CppProcessingMode}");
 		Logger.Info(LogCategory.General, $"{nameof(StreamingAssetsMode)}: {StreamingAssetsMode}");
 		Logger.Info(LogCategory.General, $"{nameof(DefaultVersion)}: {DefaultVersion}");
 		Logger.Info(LogCategory.General, $"{nameof(TargetVersion)}: {TargetVersion}");

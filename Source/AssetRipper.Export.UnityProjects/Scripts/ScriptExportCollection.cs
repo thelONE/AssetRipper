@@ -1,5 +1,6 @@
 using AsmResolver.DotNet;
 using AssetRipper.Assets;
+using AssetRipper.Export.Configuration;
 using AssetRipper.Export.UnityProjects.Scripts.AssemblyDefinitions;
 using AssetRipper.Import.Logging;
 using AssetRipper.Import.Structure.Assembly;
@@ -60,6 +61,32 @@ public sealed class ScriptExportCollection : ScriptExportCollectionBase
 
 		string pluginsFolder = fileSystem.Path.Join(assetsDirectoryPath, "Plugins");
 
+		// For DllExportWithRenaming mode, build rename mapping and update references first
+		Dictionary<string, string> renameMap = new(); // old name -> new name
+		if (AssetExporter.ExportMode is ScriptExportMode.DllExportWithRenaming)
+		{
+			foreach (AssemblyDefinition assembly in AssetExporter.AssemblyManager.GetAssemblies())
+			{
+				string assemblyName = assembly.Name!;
+				if (ReferenceAssemblies.IsPredefinedAssembly(assemblyName))
+				{
+					renameMap[assemblyName] = assemblyName + "-Exported";
+				}
+			}
+
+			// Update assembly references in all assemblies
+			foreach (AssemblyDefinition assembly in AssetExporter.AssemblyManager.GetAssemblies())
+			{
+				foreach (AssemblyReference reference in assembly.Modules.SelectMany(m => m.AssemblyReferences))
+				{
+					if (renameMap.TryGetValue(reference.Name!, out string? newName))
+					{
+						reference.Name = newName;
+					}
+				}
+			}
+		}
+
 		foreach (AssemblyDefinition assembly in AssetExporter.AssemblyManager.GetAssemblies())
 		{
 			string assemblyName = assembly.Name!;
@@ -76,11 +103,24 @@ public sealed class ScriptExportCollection : ScriptExportCollectionBase
 			}
 			else if (exportType is AssemblyExportType.Save)
 			{
-				Logger.Info(LogCategory.Export, $"Saving {assemblyName}");
+				string originalAssemblyName = assemblyName;
+				string outputAssemblyName = assemblyName;
+				// For DllExportWithRenaming mode, rename predefined assemblies
+				if (renameMap.TryGetValue(assemblyName, out string? newName))
+				{
+					outputAssemblyName = newName;
+					assembly.Name = outputAssemblyName;
+					Logger.Info(LogCategory.Export, $"Saving {assemblyName} as {outputAssemblyName}");
+				}
+				else
+				{
+					Logger.Info(LogCategory.Export, $"Saving {assemblyName}");
+				}
 				fileSystem.Directory.Create(pluginsFolder);
-				string outputPath = fileSystem.Path.Join(pluginsFolder, SpecialFileNames.AddAssemblyFileExtension(assemblyName));
+				string outputPath = fileSystem.Path.Join(pluginsFolder, SpecialFileNames.AddAssemblyFileExtension(outputAssemblyName));
 				AssetExporter.AssemblyManager.SaveAssembly(assembly, outputPath, fileSystem);
-				OnAssemblyExported(container, outputPath, fileSystem);
+				// Use original assembly name for GUID so serialized assets can find the scripts
+				OnAssemblyExported(container, outputPath, originalAssemblyName, fileSystem);
 			}
 		}
 
@@ -131,9 +171,10 @@ public sealed class ScriptExportCollection : ScriptExportCollectionBase
 		return true;
 	}
 
-	private void OnAssemblyExported(IExportContainer container, string path, FileSystem fileSystem)
+	private void OnAssemblyExported(IExportContainer container, string path, string originalAssemblyName, FileSystem fileSystem)
 	{
-		UnityGuid guid = ScriptHashing.CalculateAssemblyGuid(Path.GetFileName(path));
+		// Use original assembly name for GUID calculation to match serialized asset references
+		UnityGuid guid = ScriptHashing.CalculateAssemblyGuid(originalAssemblyName);
 		IPluginImporter importer = PluginImporter.Create(Assets.First().Collection, container.ExportVersion);
 		if (importer.HasPlatformData())
 		{

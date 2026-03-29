@@ -78,6 +78,10 @@ public sealed partial class SettingsPage : DefaultPage
 								{
 									WriteDropDownForScriptContentLevel(writer);
 								}
+								using (new Div(writer).WithClass("col").End())
+								{
+									WriteDropDownForIl2CppProcessingMode(writer);
+								}
 							}
 						}
 
