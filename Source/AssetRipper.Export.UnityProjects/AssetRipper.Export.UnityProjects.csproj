@@ -19,6 +19,7 @@
 		<ProjectReference Include="..\AssetRipper.Import\AssetRipper.Import.csproj" />
 		<ProjectReference Include="..\AssetRipper.Processing\AssetRipper.Processing.csproj" />
 		<ProjectReference Include="..\AssetRipper.Yaml\AssetRipper.Yaml.csproj" />
+		<ProjectReference Include="..\Smolv\Smolv.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
