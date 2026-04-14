@@ -4,6 +4,7 @@ using AssetRipper.SourceGenerated.Extensions;
 using AssetRipper.SourceGenerated.Extensions.Enums.Shader.GpuProgramType;
 using AssetRipper.SourceGenerated.Subclasses.SerializedPass;
 using AssetRipper.SourceGenerated.Subclasses.SerializedProgram;
+using AssetRipper.SourceGenerated.Subclasses.SerializedPlayerSubProgram;
 using AssetRipper.SourceGenerated.Subclasses.SerializedSubProgram;
 using AssetRipper.SourceGenerated.Subclasses.SerializedSubShader;
 using System.Diagnostics;
@@ -58,15 +59,12 @@ public sealed class DecompiledShaderExporter : ShaderExporterBase
 	{
 		ShaderLabWriter labWriter = new();
 
-		if (_spirvDecompiler is not null)
+		byte[][] blobs = ShaderBlobDecompressor.DecompressBlobs(shader);
+		if (blobs.Length > 0)
 		{
-			byte[][] blobs = ShaderBlobDecompressor.DecompressBlobs(shader);
-			if (blobs.Length > 0)
-			{
-				UnityVersion version = shader.Collection.Version;
-				ShaderSubProgramEntry[] entries = ShaderSubProgramBlobReader.ReadEntries(blobs[0], version);
-				DecompilePrograms(shader, blobs, entries, labWriter);
-			}
+			UnityVersion version = shader.Collection.Version;
+			ShaderSubProgramEntry[] entries = ShaderSubProgramBlobReader.ReadEntries(blobs[0], version);
+			DecompilePrograms(shader, blobs, entries, labWriter);
 		}
 
 		return labWriter.Write(shader);
@@ -93,52 +91,128 @@ public sealed class DecompiledShaderExporter : ShaderExporterBase
 
 	private string? TryDecompilePass(IShader shader, ISerializedPass pass, byte[][] blobs, ShaderSubProgramEntry[] entries)
 	{
-		if (_spirvDecompiler is null)
-		{
-			return null;
-		}
-
 		UnityVersion version = shader.Collection.Version;
 
 		foreach (ISerializedProgram program in pass.GetPrograms())
 		{
-			foreach (ISerializedSubProgram subProgram in program.SubPrograms)
+			// Try PlayerSubPrograms first (Unity 5.5+ format), then fall back to SubPrograms
+			string? result = TryExtractFromPlayerSubPrograms(program, version, blobs, entries);
+			if (result is not null)
 			{
-				ShaderGpuProgramType gpuType = subProgram.GetProgramType(version);
-				if (gpuType != ShaderGpuProgramType.SPIRV)
-				{
-					continue;
-				}
+				return result;
+			}
 
-				try
-				{
-					uint blobIndex = subProgram.BlobIndex;
-					if (blobIndex >= entries.Length)
-					{
-						continue;
-					}
-
-					ShaderSubProgramEntry entry = entries[(int)blobIndex];
-					int segment = entry.Segment;
-					byte[] blob = segment < blobs.Length ? blobs[segment] : blobs[0];
-
-					ShaderProgramData data = ShaderProgramDataReader.Read(blob, entry.Offset, version);
-					if (data.Bytecode.Length == 0)
-					{
-						continue;
-					}
-
-					return _spirvDecompiler.DecompileToHlsl(data.Bytecode);
-				}
-				catch
-				{
-					// Try next sub-program on failure
-					continue;
-				}
+			result = TryExtractFromSubPrograms(program, version, blobs, entries);
+			if (result is not null)
+			{
+				return result;
 			}
 		}
 
 		return null;
+	}
+
+	/// <summary>
+	/// GPU program types that store GLSL source code as plain text.
+	/// </summary>
+	private static bool IsGlslTextProgram(ShaderGpuProgramType type) => type is
+		ShaderGpuProgramType.GLES or ShaderGpuProgramType.GLES3 or
+		ShaderGpuProgramType.GLES31 or ShaderGpuProgramType.GLES31AEP or
+		ShaderGpuProgramType.GLCore32 or ShaderGpuProgramType.GLCore41 or
+		ShaderGpuProgramType.GLCore43 or ShaderGpuProgramType.GLLegacy;
+
+	/// <summary>
+	/// Priority order for choosing which GPU program type to decompile.
+	/// SPIR-V first (best tooling), then GLES3 (text GLSL), then others.
+	/// </summary>
+	private static int GetPlatformPriority(ShaderGpuProgramType type) => type switch
+	{
+		ShaderGpuProgramType.SPIRV => 0,
+		ShaderGpuProgramType.GLES3 => 1,
+		ShaderGpuProgramType.GLES31 => 2,
+		ShaderGpuProgramType.GLES31AEP => 3,
+		ShaderGpuProgramType.GLCore43 => 4,
+		ShaderGpuProgramType.GLCore41 => 5,
+		ShaderGpuProgramType.GLCore32 => 6,
+		ShaderGpuProgramType.GLES => 7,
+		ShaderGpuProgramType.GLLegacy => 8,
+		_ => 99,
+	};
+
+	private string? TryExtractFromPlayerSubPrograms(ISerializedProgram program, UnityVersion version, byte[][] blobs, ShaderSubProgramEntry[] entries)
+	{
+		IReadOnlyList<ISerializedPlayerSubProgram> playerSubPrograms = program.GetPlayerSubPrograms();
+
+		// Sort by priority: SPIR-V first, then GLES3, etc.
+		foreach (ISerializedPlayerSubProgram subProgram in playerSubPrograms.OrderBy(s => GetPlatformPriority(s.GetProgramType(version))))
+		{
+			ShaderGpuProgramType gpuType = subProgram.GetProgramType(version);
+			if (gpuType == ShaderGpuProgramType.SPIRV || IsGlslTextProgram(gpuType))
+			{
+				string? result = TryExtractBytecode(subProgram.BlobIndex, gpuType, version, blobs, entries);
+				if (result is not null)
+				{
+					return result;
+				}
+			}
+		}
+		return null;
+	}
+
+	private string? TryExtractFromSubPrograms(ISerializedProgram program, UnityVersion version, byte[][] blobs, ShaderSubProgramEntry[] entries)
+	{
+		foreach (ISerializedSubProgram subProgram in program.SubPrograms.OrderBy(s => GetPlatformPriority(s.GetProgramType(version))))
+		{
+			ShaderGpuProgramType gpuType = subProgram.GetProgramType(version);
+			if (gpuType == ShaderGpuProgramType.SPIRV || IsGlslTextProgram(gpuType))
+			{
+				string? result = TryExtractBytecode(subProgram.BlobIndex, gpuType, version, blobs, entries);
+				if (result is not null)
+				{
+					return result;
+				}
+			}
+		}
+		return null;
+	}
+
+	private string? TryExtractBytecode(uint blobIndex, ShaderGpuProgramType gpuType, UnityVersion version, byte[][] blobs, ShaderSubProgramEntry[] entries)
+	{
+		try
+		{
+			if (blobIndex >= entries.Length)
+			{
+				return null;
+			}
+
+			ShaderSubProgramEntry entry = entries[(int)blobIndex];
+			int segment = entry.Segment;
+			byte[] blob = segment < blobs.Length ? blobs[segment] : blobs[0];
+
+			ShaderProgramData data = ShaderProgramDataReader.Read(blob, entry.Offset, version);
+			if (data.Bytecode.Length == 0)
+			{
+				return null;
+			}
+
+			if (gpuType == ShaderGpuProgramType.SPIRV)
+			{
+				// SPIR-V binary → decompile to HLSL via spirv-cross
+				return _spirvDecompiler?.DecompileToHlsl(data.Bytecode);
+			}
+
+			if (IsGlslTextProgram(gpuType))
+			{
+				// GLES/GLES3/GLCore bytecode is plain-text GLSL source
+				return System.Text.Encoding.UTF8.GetString(data.Bytecode);
+			}
+
+			return null;
+		}
+		catch
+		{
+			return null;
+		}
 	}
 
 	private static string? FindSpirvCross()

@@ -1,0 +1,10 @@
+Shader Name: Spine/Outline/Skeleton Fill
+Has ParsedForm: True
+Has Script: False
+Has CompressedBlob: True
+Collection Version: 2021.3.21f1
+SubShaders: 1
+  SubShader[0]: 3 passes, LOD=0
+Properties: 14
+Fallback: Spine/Skeleton Fill
+Platforms: gles, gles3

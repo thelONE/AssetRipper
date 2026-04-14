@@ -1,0 +1,13 @@
+Shader Name: Hidden/Internal-ScreenSpaceShadows
+Has ParsedForm: True
+Has Script: False
+Has CompressedBlob: True
+Collection Version: 2021.3.21f1
+SubShaders: 4
+  SubShader[0]: 1 passes, LOD=0
+  SubShader[1]: 1 passes, LOD=0
+  SubShader[2]: 1 passes, LOD=0
+  SubShader[3]: 1 passes, LOD=0
+Properties: 2
+Fallback: 
+Platforms: gles, gles3

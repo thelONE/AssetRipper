@@ -1,0 +1,10 @@
+Shader Name: Hidden/VideoDecodeAndroid
+Has ParsedForm: True
+Has Script: False
+Has CompressedBlob: True
+Collection Version: 2021.3.21f1
+SubShaders: 1
+  SubShader[0]: 2 passes, LOD=0
+Properties: 0
+Fallback: 
+Platforms: gles, gles3

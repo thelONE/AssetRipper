@@ -1,0 +1,18 @@
+Shader Name: Hidden/Internal-ODSWorldTexture
+Has ParsedForm: True
+Has Script: False
+Has CompressedBlob: True
+Collection Version: 2021.3.21f1
+SubShaders: 9
+  SubShader[0]: 1 passes, LOD=0
+  SubShader[1]: 1 passes, LOD=0
+  SubShader[2]: 1 passes, LOD=0
+  SubShader[3]: 1 passes, LOD=0
+  SubShader[4]: 1 passes, LOD=0
+  SubShader[5]: 2 passes, LOD=0
+  SubShader[6]: 1 passes, LOD=0
+  SubShader[7]: 1 passes, LOD=0
+  SubShader[8]: 1 passes, LOD=0
+Properties: 3
+Fallback: 
+Platforms: gles, gles3

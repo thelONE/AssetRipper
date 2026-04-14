@@ -68,14 +68,25 @@ public class ScriptExporter : IAssetExporter
 		return GetExportType(script) switch
 		{
 			AssemblyExportType.Decompile => new(MonoScriptDecompiledFileID, ScriptHashing.CalculateScriptGuid(script), AssetType.Meta),
-			AssemblyExportType.Skip => new(ScriptHashing.CalculateScriptFileID(script), ReferenceAssemblyDictionary[script.GetAssemblyNameFixed()], AssetType.Meta),
+			AssemblyExportType.Skip => new(ScriptHashing.CalculateScriptFileID(script), GetSkipGuid(script.GetAssemblyNameFixed()), AssetType.Meta),
 			_ => new(ScriptHashing.CalculateScriptFileID(script), ScriptHashing.CalculateAssemblyGuid(script), AssetType.Meta),
 		};
+	}
+
+	private UnityGuid GetSkipGuid(string assemblyName)
+	{
+		return ReferenceAssemblyDictionary.TryGetValue(assemblyName, out UnityGuid guid)
+			? guid
+			: ScriptHashing.CalculateAssemblyGuid(assemblyName);
 	}
 
 	public AssemblyExportType GetExportType(string assemblyName)
 	{
 		if (ReferenceAssemblyDictionary.ContainsKey(assemblyName))
+		{
+			return AssemblyExportType.Skip;
+		}
+		else if (IsUnityOrSystemAssembly(assemblyName))
 		{
 			return AssemblyExportType.Skip;
 		}
@@ -103,6 +114,20 @@ public class ScriptExporter : IAssetExporter
 		{
 			return AssemblyExportType.Save;
 		}
+	}
+
+	/// <summary>
+	/// Checks if an assembly should never be exported as a plugin DLL.
+	/// </summary>
+	private static bool IsUnityOrSystemAssembly(string assemblyName)
+	{
+		// IL2CPP dummy DLL helper - never useful in Editor
+		if (assemblyName is "Il2CppDummyDll")
+		{
+			return true;
+		}
+
+		return false;
 	}
 
 	AssetType IAssetExporter.ToExportType(IUnityObjectBase asset) => AssetType.Meta;
