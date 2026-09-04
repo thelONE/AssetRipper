@@ -87,6 +87,17 @@ public sealed class SpriteInformationObject : AssetGroup, INamed
 	public override void SetMainAsset()
 	{
 		Debug.Assert(Texture.MainAsset is null);
-		base.SetMainAsset();
+		MainAsset = this;
+		foreach (IUnityObjectBase asset in Assets)
+		{
+			// A SpriteAtlas can span multiple atlas-page textures, and a Sprite's
+			// RD.Texture may differ from the atlas's RenderDataMap texture. In both
+			// cases the same asset can legitimately be referenced by more than one
+			// SpriteInformationObject, so only the first group to reach it claims it.
+			if (asset.MainAsset is null)
+			{
+				asset.MainAsset = this;
+			}
+		}
 	}
 }
