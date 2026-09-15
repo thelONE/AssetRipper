@@ -478,6 +478,16 @@ public sealed class IL2CppManager : BaseManager
 				Logger.Warning(LogCategory.Import, $"Failed to load DLL {dllPath}: {ex.Message}");
 			}
 		}
+
+		// Il2CppDumper output is not loadable by the Unity Editor's Mono runtime as-is:
+		//  - structs are sometimes encoded as reference types inside signatures ("Expected reference type but got type kind 17"),
+		//    which makes Unity unload the whole assembly as broken;
+		//  - explicit interface implementations have no MethodImpl rows, so vtable setup fails and the Editor crashes.
+		// The flag repair must run first because the interface repair compares signatures.
+		AssemblyDefinition[] loadedAssemblies = m_assemblies.Values.OfType<AssemblyDefinition>().Distinct().ToArray();
+		int fixedFlags = ValueTypeFlagFixer.Fix(loadedAssemblies);
+		int addedOverrides = InterfaceImplementationFixer.Fix(loadedAssemblies);
+		Logger.Info(LogCategory.Import, $"Repaired Il2CppDumper output: {fixedFlags} value type flags, {addedOverrides} interface implementations");
 	}
 
 	/// <summary>

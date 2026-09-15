@@ -121,12 +121,9 @@ public class ScriptExporter : IAssetExporter
 	/// </summary>
 	private static bool IsUnityOrSystemAssembly(string assemblyName)
 	{
-		// IL2CPP dummy DLL helper - never useful in Editor
-		if (assemblyName is "Il2CppDummyDll")
-		{
-			return true;
-		}
-
+		// Note: Il2CppDummyDll must be exported. Every type and member in Il2CppDumper output carries
+		// attributes defined in it, and the Unity Editor throws FileNotFoundException while reflecting
+		// over those attributes when the assembly is absent.
 		return false;
 	}
 
